@@ -1,0 +1,35 @@
+<div class="sidebar">
+  <div class="logo">📡 <span>TV Translator</span></div>
+
+  <nav>
+    <a href="{{ url_for('channels_page') }}"
+       class="{{ 'active' if request.endpoint in ('channels_page','channel_schedule') }}">
+      <span class="icon">📺</span>
+      <span>Каналы</span>
+    </a>
+
+    <a href="{{ url_for('create_channel') }}"
+       class="{{ 'active' if request.endpoint == 'create_channel' }}">
+      <span class="icon">➕</span>
+      <span>Создать канал</span>
+    </a>
+
+    <a href="{{ url_for('status_page') }}"
+       class="{{ 'active' if request.endpoint == 'status_page' }}">
+      <span class="icon">📊</span>
+      <span>Статус</span>
+    </a>
+
+    <a href="{{ url_for('epg_page') }}"
+       class="{{ 'active' if request.endpoint == 'epg_page' }}">
+      <span class="icon">📑</span>
+      <span>EPG</span>
+    </a>
+  </nav>
+
+  <div class="spacer"></div>
+
+  <a href="{{ url_for('logout') }}" class="bottom-link">
+    ⏻ <span>Выйти</span>
+  </a>
+</div>

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Создать канал{% endblock %}
+{% block body %}
+<div class="layout">
+  {% include '_sidebar.html' %}
+
+  <div class="main">
+    <h1>➕ Создать канал</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="flash flash-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="card" style="max-width:680px">
+      <form method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+          <label>Название канала</label>
+          <input type="text" name="name" placeholder="Например: Movie TV" required>
+        </div>
+
+        <div class="form-group">
+          <label>Логотип (PNG с прозрачностью рекомендуется)</label>
+          <input type="file" name="logo" accept="image/*">
+        </div>
+
+        <hr class="divider">
+
+        <div class="form-group">
+          <label class="switch-row">
+            <input type="checkbox" name="ticker_enabled" value="1">
+            Включить бегущую строку
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label>Текст бегущей строки</label>
+          <textarea name="ticker_text" placeholder="Новости, анонсы, реклама, сообщения..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="switch-row">
+            <input type="checkbox" name="countdown_enabled" value="1">
+            Включить обратный отсчёт до конца видео
+          </label>
+        </div>
+
+        <button class="btn btn-primary">Создать канал</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

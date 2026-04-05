@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Статус{% endblock %}
+{% block body %}
+<div class="layout">
+  {% include '_sidebar.html' %}
+
+  <div class="main">
+    <h1>📊 Статус сервера</h1>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="value" id="cpu">—</div>
+        <div class="label">CPU %</div>
+        <div class="progress-bar">
+          <div class="fill fill-blue" id="cpu-bar" style="width:0"></div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="value" id="mem">—</div>
+        <div class="label">Память %</div>
+        <div class="progress-bar">
+          <div class="fill fill-green" id="mem-bar" style="width:0"></div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="value" id="disk">—</div>
+        <div class="label">Диск %</div>
+        <div class="progress-bar">
+          <div class="fill fill-yellow" id="disk-bar" style="width:0"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Системные детали</h2>
+      <table>
+        <tr>
+          <td>Память</td>
+          <td id="mem-d">—</td>
+        </tr>
+        <tr>
+          <td>Диск</td>
+          <td id="disk-d">—</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Каналы</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Канал</th>
+            <th>Статус</th>
+          </tr>
+        </thead>
+        <tbody id="ch-t"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+function refreshStatus(){
+  fetch('/api/status')
+    .then(r => r.json())
+    .then(d => {
+      document.getElementById('cpu').textContent = d.cpu + '%';
+      document.getElementById('cpu-bar').style.width = d.cpu + '%';
+
+      document.getElementById('mem').textContent = d.mem_percent + '%';
+      document.getElementById('mem-bar').style.width = d.mem_percent + '%';
+
+      document.getElementById('disk').textContent = d.disk_percent + '%';
+      document.getElementById('disk-bar').style.width = d.disk_percent + '%';
+
+      document.getElementById('mem-d').textContent = d.mem_used + ' / ' + d.mem_total + ' GB';
+      document.getElementById('disk-d').textContent = d.disk_used + ' / ' + d.disk_total + ' GB';
+
+      let html = '';
+      d.channels.forEach(function(c){
+        const badge = c.status === 'running'
+          ? '<span class="badge badge-green">● Онлайн</span>'
+          : '<span class="badge badge-red">● Офлайн</span>';
+        html += '<tr><td>' + c.name + '</td><td>' + badge + '</td></tr>';
+      });
+
+      document.getElementById('ch-t').innerHTML =
+        html || '<tr><td colspan="2" style="color:var(--text2)">Нет каналов</td></tr>';
+    });
+}
+
+refreshStatus();
+setInterval(refreshStatus, 3000);
+</script>
+{% endblock %}

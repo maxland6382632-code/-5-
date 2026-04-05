@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}{{ channel.name }}{% endblock %}
+{% block body %}
+<div class="layout">
+  {% include '_sidebar.html' %}
+
+  <div class="main">
+    <h1>
+      {% if channel.logo_filename %}
+        <img src="{{ url_for('serve_logo', fname=channel.logo_filename) }}"
+             style="height:32px;vertical-align:middle;margin-right:8px"
+             alt="">
+      {% endif %}
+      {{ channel.name }}
+
+      {% if status == 'running' %}
+        <span class="badge badge-green" style="font-size:13px;vertical-align:middle">● Онлайн</span>
+      {% else %}
+        <span class="badge badge-red" style="font-size:13px;vertical-align:middle">● Офлайн</span>
+      {% endif %}
+    </h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="flash flash-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="card">
+      <h2>🔗 Ссылка на поток канала</h2>
+      <div class="code-block">{{ request.host_url.rstrip('/') }}/stream/{{ channel.id }}/stream.m3u8</div>
+    </div>
+
+    <div class="card">
+      <h2>⚙ Настройки канала</h2>
+      <form method="POST" action="{{ url_for('update_channel_settings', cid=channel.id) }}">
+        <div class="form-group">
+          <label class="switch-row">
+            <input type="checkbox" name="ticker_enabled" value="1" {% if channel.ticker_enabled %}checked{% endif %}>
+            Включить бегущую строку
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label>Текст бегущей строки</label>
+          <textarea name="ticker_text" placeholder="Новости, анонсы, реклама...">{{ channel.ticker_text or '' }}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="switch-row">
+            <input type="checkbox" name="countdown_enabled" value="1" {% if channel.countdown_enabled %}checked{% endif %}>
+            Включить обратный отсчёт до конца видео
+          </label>
+        </div>
+
+        <button class="btn btn-primary">Сохранить настройки</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>➕ Добавить программу</h2>
+      <form method="POST" action="{{ url_for('add_program', cid=channel.id) }}">
+        <div class="row-2">
+          <div class="form-group">
+            <label>Название</label>
+            <input type="text" name="title" placeholder="Фильм / Передача / Эфир" required>
+          </div>
+
+          <div class="form-group">
+            <label>M3U8 поток</label>
+            <input type="url" id="m3u8_url" name="m3u8_url" placeholder="https://..." required>
+          </div>
+
+          <div class="form-group">
+            <label>Начало</label>
+            <input type="datetime-local" id="start_time" name="start_time" required>
+          </div>
+
+          <div class="form-group">
+            <label>Конец</label>
+            <input type="datetime-local" id="end_time" name="end_time">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="switch-row">
+            <input type="checkbox" name="auto_duration" value="1" id="auto_duration">
+            Автоматически определить длительность потока
+          </label>
+        </div>
+
+        <button type="button" class="btn btn-primary" onclick="probeDuration()">Определить длительность</button>
+        <button class="btn btn-primary">Добавить в расписание</button>
+
+        <div id="probe_result" style="margin-top:12px;color:var(--text2)"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>📋 Расписание</h2>
+
+      {% if schedule %}
+      <table>
+        <thead>
+          <tr>
+            <th>Название</th>
+            <th>Поток</th>
+            <th>Начало</th>
+            <th>Конец</th>
+            <th>Длительность</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in schedule %}
+          <tr>
+            <td><strong>{{ s.title }}</strong></td>
+
+            <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+              {{ s.m3u8_url }}
+            </td>
+
+            <td>{{ s.start_time|replace('T',' ') }}</td>
+            <td>{{ s.end_time|replace('T',' ') }}</td>
+
+            <td>
+              {% if s.duration_seconds %}
+                {{ '%02d:%02d:%02d' % (
+                  (s.duration_seconds // 3600),
+                  ((s.duration_seconds % 3600) // 60),
+                  (s.duration_seconds % 60)
+                ) }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td>
+              <form method="POST"
+                    action="{{ url_for('del_program', cid=channel.id, pid=s.id) }}"
+                    onsubmit="return confirm('Удалить программу?')">
+                <button class="btn btn-danger btn-sm">✕</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p style="color:var(--text2);text-align:center;padding:18px 0">Расписание пусто</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+function probeDuration() {
+  const m3u8 = document.getElementById('m3u8_url').value;
+  const start = document.getElementById('start_time').value;
+  const result = document.getElementById('probe_result');
+
+  if (!m3u8 || !start) {
+    result.innerHTML = '<span style="color:#e74c3c">Сначала укажите m3u8 и время начала</span>';
+    return;
+  }
+
+  result.innerHTML = 'Определение длительности...';
+
+  fetch('{{ url_for("probe_duration", cid=channel.id) }}', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: 'm3u8_url=' + encodeURIComponent(m3u8) + '&start_time=' + encodeURIComponent(start)
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (!d.ok) {
+      result.innerHTML = '<span style="color:#e74c3c">' + d.error + '</span>';
+      return;
+    }
+
+    document.getElementById('end_time').value = d.end_time;
+    document.getElementById('auto_duration').checked = true;
+
+    result.innerHTML =
+      '<span style="color:#2ecc71">Длительность: ' + d.duration_hms +
+      ', время конца: ' + d.end_time.replace("T", " ") + '</span>';
+  })
+  .catch(() => {
+    result.innerHTML = '<span style="color:#e74c3c">Ошибка определения длительности</span>';
+  });
+}
+</script>
+{% endblock %}
